@@ -1,0 +1,179 @@
+// Prisma schema for CanvasCritique MVP
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User model with authentication and profile
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  username      String    @unique
+  password      String
+  bio           String?
+  avatarUrl     String?
+  role          UserRole  @default(MEMBER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  artworks      Artwork[]
+  critiques     Critique[]
+  critiqueLikes CritiqueLike[]
+  artworkLikes  ArtworkLike[]
+  sessions      Session[]
+  accounts      Account[]
+
+  @@map("users")
+}
+
+enum UserRole {
+  MEMBER
+  PRO
+  ADMIN
+}
+
+// NextAuth Account model
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+// NextAuth Session model
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+// Artwork submissions
+model Artwork {
+  id            String         @id @default(cuid())
+  title         String
+  description   String?
+  imageUrl      String
+  imageKey      String         // For file storage reference
+  category      ArtCategory
+  tags          String?        // Comma-separated tags
+  userId        String
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  // Relations
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  critiques     Critique[]
+  likes         ArtworkLike[]
+
+  @@map("artworks")
+}
+
+enum ArtCategory {
+  ILLUSTRATION
+  GRAPHIC_DESIGN
+  UI_UX
+  CONCEPT_ART
+  CHARACTER_DESIGN
+  PHOTOGRAPHY
+  OTHER
+}
+
+// Critique submissions with annotations
+model Critique {
+  id              String              @id @default(cuid())
+  artworkId       String
+  userId          String
+  promptType      CritiquePromptType
+  textContent     String?             // Overall written feedback
+  annotations     String              // JSON string of annotation data
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  // Relations
+  artwork         Artwork             @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  likes           CritiqueLike[]
+  evaluations     CritiqueEvaluation[]
+
+  @@map("critiques")
+}
+
+enum CritiquePromptType {
+  GENERAL_FEEDBACK
+  COMPOSITION
+  COLOR_THEORY
+  TYPOGRAPHY
+  HIERARCHY
+  USABILITY
+  FIRST_IMPRESSIONS
+}
+
+// Critique evaluation (Critique the Critique)
+model CritiqueEvaluation {
+  id                    String   @id @default(cuid())
+  critiqueId            String
+  evaluatorId           String   // User who evaluated this critique
+  clarityScore          Int      // 1-5
+  actionabilityScore    Int      // 1-5
+  technicalScore        Int      // 1-5
+  constructivenessScore Int      // 1-5
+  feedback              String?  // Optional text feedback
+  createdAt             DateTime @default(now())
+
+  // Relations
+  critique              Critique @relation(fields: [critiqueId], references: [id], onDelete: Cascade)
+
+  @@unique([critiqueId, evaluatorId])
+  @@map("critique_evaluations")
+}
+
+// Like system for critiques
+model CritiqueLike {
+  id         String   @id @default(cuid())
+  critiqueId String
+  userId     String
+  createdAt  DateTime @default(now())
+
+  critique   Critique @relation(fields: [critiqueId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([critiqueId, userId])
+  @@map("critique_likes")
+}
+
+// Like system for artworks
+model ArtworkLike {
+  id        String   @id @default(cuid())
+  artworkId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  artwork   Artwork  @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([artworkId, userId])
+  @@map("artwork_likes")
+}
